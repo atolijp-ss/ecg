@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>電気椅子ゲーム</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+      background: #0f1115;
+      color: #f3f4f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 50% 15%, rgba(251, 191, 36, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 50% 85%, rgba(239, 68, 68, 0.07) 0%, transparent 50%);
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 10px 12px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .hazard-stripe {
+      height: 8px;
+      width: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        #fbbf24,
+        #fbbf24 10px,
+        #18181b 10px,
+        #18181b 20px
+      );
+      border-radius: 4px;
+    }
+
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+    }
+
+    #bolt-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #bolt-overlay svg {
+      width: min(280px, 75vw);
+      height: auto;
+      filter: drop-shadow(0 0 24px rgba(254, 240, 138, 0.95));
+      animation: boltPulse 0.14s infinite alternate;
+    }
+
+    @keyframes boltPulse {
+      from { transform: scale(0.95); opacity: 0.85; }
+      to { transform: scale(1.06); opacity: 1; }
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(251, 191, 36, 0.3);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #facc15, #d97706);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #09090b;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      color: #fde047;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-mini {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #3f3f46;
+      background: #27272a;
+      color: #f4f4f5;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-mini:active {
+      transform: scale(0.96);
+    }
+
+    .btn-mini.mute-on {
+      color: #fde047;
+      border-color: rgba(253, 224, 71, 0.4);
+    }
+
+    /* タイトル画面 */
+    .title-card {
+      background: #18181b;
+      border: 1px solid #3f3f46;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .title-body {
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .title-hero {
+      text-align: center;
+    }
+
+    .title-hero .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #fde047;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .title-hero h1 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: 0.04em;
+    }
+
+    .title-hero p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: #a1a1aa;
+      font-weight: 600;
+    }
+
+    .mode-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mode-btn {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 2px solid #3f3f46;
+      background: #27272a;
+      color: #f4f4f5;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+
+    .mode-btn:active {
+      transform: scale(0.98);
+    }
+
+    .mode-btn.active-cpu {
+      border-color: #fde047;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(39, 39, 42, 0.95));
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.2);
+    }
+
+    .mode-btn.active-pvp {
+      border-color: #38bdf8;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(39, 39, 42, 0.95));
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+
+    .mode-emoji {
+      font-size: 26px;
+      flex-shrink: 0;
+    }
+
+    .mode-text-title {
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .mode-text-sub {
+      font-size: 11px;
+      color: #a1a1aa;
+      margin-top: 2px;
+    }
+
+    .name-box {
+      background: #0f1115;
+      border: 1px solid #3f3f46;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #fde047;
+    }
+
+    .input-group.p2 label {
+      color: #7dd3fc;
+    }
+
+    /* iPhone Safari自動ズーム防止のため16px */
+    .input-group input {
+      width: 100%;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #52525b;
+      background: #18181b;
+      color: #ffffff;
+      outline: none;
+    }
+
+    .input-group input:focus {
+      border-color: #fde047;
+    }
+
+    .input-group.p2 input:focus {
+      border-color: #38bdf8;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(90deg, #dc2626, #f59e0b, #eab308);
+      color: #09090b;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-link {
+      background: none;
+      border: none;
+      color: #fde047;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 4px;
+      align-self: center;
+    }
+
+    /* スコアボード */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .score-card {
+      min-width: 0;
+      background: #18181b;
+      border: 2px solid #27272a;
+      border-radius: 12px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .score-card.active-setter {
+      border-color: #ef4444;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.3);
+    }
+
+    .score-card.active-sitter {
+      border-color: #22d3ee;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.3);
+    }
+
+    .sc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .sc-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.p1 { background: #facc15; }
+    .dot.p2 { background: #38bdf8; }
+
+    .sc-name {
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .role-badge {
+      font-size: 9px;
+      font-weight: 900;
+      padding: 2px 5px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .role-badge.setter {
+      background: rgba(153, 27, 27, 0.85);
+      color: #fecaca;
+      border: 1px solid rgba(248, 113, 113, 0.6);
+    }
+
+    .role-badge.sitter {
+      background: rgba(21, 94, 117, 0.85);
+      color: #cffafe;
+      border: 1px solid rgba(34, 211, 238, 0.6);
+    }
+
+    .sc-mid {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .sc-score-num {
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sc-score-num.p1 { color: #fde047; }
+    .sc-score-num.p2 { color: #7dd3fc; }
+
+    .sc-score-max {
+      font-size: 10px;
+      color: #a1a1aa;
+      font-weight: 700;
+    }
+
+    .strikes {
+      display: flex;
+      gap: 2px;
+    }
+
+    .strike-mark {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #52525b;
+    }
+
+    .strike-mark.on {
+      background: #dc2626;
+      border-color: #fca5a5;
+      color: #fef08a;
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #27272a;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.35s ease;
+    }
+
+    .progress-fill.p1 { background: linear-gradient(90deg, #eab308, #fef08a); }
+    .progress-fill.p2 { background: linear-gradient(90deg, #0ea5e9, #7dd3fc); }
+
+    /* 点数履歴テーブル */
+    .history-panel {
+      width: 100%;
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .history-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px;
+      border-bottom: 1px solid #27272a;
+      background: #12141a;
+    }
+
+    .history-panel-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: #e4e4e7;
+    }
+
+    .history-panel-hint {
+      font-size: 9px;
+      color: #71717a;
+      font-weight: 700;
+    }
+
+    .history-table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .history-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-table th,
+    .history-table td {
+      padding: 6px 5px;
+      text-align: center;
+      border-bottom: 1px solid #27272a;
+      border-right: 1px solid #27272a;
+      white-space: nowrap;
+      min-width: 38px;
+    }
+
+    .history-table tbody tr:last-child td,
+    .history-table tbody tr:last-child th {
+      border-bottom: none;
+    }
+
+    .history-table th {
+      background: #1f2229;
+      color: #a1a1aa;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 5px;
+    }
+
+    .history-table th.col-name,
+    .history-table td.col-name {
+      position: sticky;
+      left: 0;
+      z-index: 3;
+      background: #18181b;
+      text-align: left;
+      padding: 6px 8px;
+      min-width: 76px;
+      max-width: 96px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-right: 2px solid #3f3f46;
+      font-weight: 800;
+      color: #f4f4f5;
+    }
+
+    .history-table th.col-name {
+      background: #1f2229;
+      color: #d4d4d8;
+      z-index: 4;
+    }
+
+    .history-table td.col-total,
+    .history-table th.col-total {
+      background: rgba(39, 39, 42, 0.55);
+      min-width: 40px;
+      font-weight: 900;
+    }
+
+    .history-table td.col-total.p1 { color: #fde047; }
+    .history-table td.col-total.p2 { color: #7dd3fc; }
+
+    .history-table td.cell-safe {
+      background: rgba(6, 78, 59, 0.55);
+      color: #6ee7b7;
+      font-weight: 900;
+    }
+
+    .history-table td.cell-shock {
+      background: rgba(127, 29, 29, 0.65);
+      color: #fde047;
+      font-weight: 900;
+    }
+
+    .history-table td.cell-empty {
+      color: #52525b;
+      font-weight: 700;
+    }
+
+    /* ステータスバー */
+    .status-bar {
+      background: #18181b;
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .round-pill {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #27272a;
+      border: 1px solid #52525b;
+      color: #fde047;
+      font-size: 11px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .status-text {
+      min-width: 0;
+    }
+
+    .phase-title {
+      font-size: 13px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .phase-desc {
+      font-size: 11px;
+      color: #a1a1aa;
+      margin-top: 1px;
+    }
+
+    .remain-count {
+      font-size: 11px;
+      font-weight: 800;
+      color: #d4d4d8;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    /* 12脚の椅子盤面 */
+    .board-panel {
+      background: rgba(24, 24, 27, 0.85);
+      border: 1px solid #27272a;
+      border-radius: 16px;
+      padding: 8px 6px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .board-stage {
+      position: relative;
+      width: min(310px, 84vw);
+      aspect-ratio: 1 / 1;
+      margin: 8px auto;
+    }
+
+    .board-ring {
+      position: absolute;
+      inset: 10%;
+      border-radius: 50%;
+      border: 2px dashed rgba(251, 191, 36, 0.25);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .center-circle {
+      position: absolute;
+      inset: 27%;
+      border-radius: 50%;
+      background: rgba(9, 11, 16, 0.94);
+      border: 1px solid #3f3f46;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+      pointer-events: none;
+      z-index: 2;
+      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.85);
+    }
+
+    .center-icon {
+      font-size: 24px;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .center-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: #fde047;
+      line-height: 1.2;
+    }
+
+    .center-sub {
+      font-size: 10px;
+      color: #a1a1aa;
+      font-weight: 700;
+      margin-top: 3px;
+      line-height: 1.2;
+    }
+
+    #chairs-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+    }
+
+    .chair-btn {
+      position: absolute;
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      border: 2px solid #52525b;
+      background: linear-gradient(180deg, #3f3f46 0%, #18181b 100%);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      padding: 0;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.55);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .chair-btn .c-num {
+      font-size: 15px;
+      font-weight: 900;
+      margin-top: 1px;
+    }
+
+    .chair-btn .c-pt {
+      font-size: 8px;
+      font-weight: 700;
+      opacity: 0.78;
+      margin-top: 1px;
+    }
+
+    .chair-btn.selected-set {
+      background: linear-gradient(145deg, #b91c1c, #450a0a);
+      border-color: #f87171;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.85);
+      z-index: 20;
+    }
+
+    .chair-btn.selected-sit {
+      background: linear-gradient(145deg, #0284c7, #082f49);
+      border-color: #fde047;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.85);
+      z-index: 20;
+    }
+
+    .chair-btn.removed {
+      opacity: 0.28;
+      filter: grayscale(100%);
+      background: #09090b;
+      border-color: #27272a;
+      color: #71717a;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .chair-btn.tension-pulse {
+      background: linear-gradient(145deg, #d97706, #92400e);
+      border-color: #fde047;
+      color: #ffffff;
+      z-index: 25;
+      animation: tensionPulse 0.22s infinite alternate;
+    }
+
+    @keyframes tensionPulse {
+      from { transform: translate(-50%, -50%) scale(1.04); }
+      to { transform: translate(-50%, -50%) scale(1.2); box-shadow: 0 0 26px rgba(239, 68, 68, 0.95); }
+    }
+
+    .action-area {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+      min-height: 46px;
+    }
+
+    .btn-action {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .btn-action.set {
+      background: linear-gradient(90deg, #dc2626, #e11d48);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+    }
+
+    .btn-action.sit {
+      background: linear-gradient(90deg, #06b6d4, #2563eb);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(6, 182, 212, 0.35);
+    }
+
+    .btn-action.cancel {
+      background: #27272a;
+      color: #e4e4e7;
+      border: 1px solid #52525b;
+      padding: 11px;
+      font-size: 14px;
+    }
+
+    /* 対戦ログ */
+    .log-panel {
+      width: 100%;
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .log-head {
+      padding: 5px 10px;
+      border-bottom: 1px solid #27272a;
+      background: #12141a;
+      font-size: 11px;
+      font-weight: 800;
+      color: #e4e4e7;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .log-list {
+      max-height: 110px;
+      overflow-y: auto;
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    .log-item {
+      padding: 4px 6px;
+      border-radius: 6px;
+      background: #0f1115;
+      border-left: 3px solid #52525b;
+      color: #d4d4d8;
+    }
+
+    .log-item.safe {
+      border-left-color: #10b981;
+    }
+
+    .log-item.shock {
+      border-left-color: #ef4444;
+    }
+
+    .shake-light {
+      animation: shakeLight 0.14s infinite;
+    }
+    @keyframes shakeLight {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-2px, 1px); }
+      50% { transform: translate(2px, -1px); }
+      75% { transform: translate(-1px, -2px); }
+    }
+
+    .shake-heavy {
+      animation: shakeHeavy 0.07s infinite;
+    }
+    @keyframes shakeHeavy {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-7px, 5px); }
+      40% { transform: translate(7px, -5px); }
+      60% { transform: translate(-8px, -3px); }
+      80% { transform: translate(8px, 6px); }
+    }
+
+    .electric-flash {
+      animation: electricFlash 0.11s 7 alternate;
+    }
+    @keyframes electricFlash {
+      0% { background-color: rgba(239, 68, 68, 0); }
+      50% { background-color: rgba(254, 240, 138, 0.45); }
+      100% { background-color: rgba(239, 68, 68, 0.3); }
+    }
+
+    .safe-flash {
+      animation: safeFlash 0.6s ease-out;
+    }
+    @keyframes safeFlash {
+      0% { background-color: rgba(34, 211, 238, 0.32); }
+      100% { background-color: transparent; }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: #18181b;
+      border: 2px solid rgba(251, 191, 36, 0.6);
+      border-radius: 16px;
+      overflow: hidden;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-body {
+      padding: 20px 16px;
+    }
+
+    .modal-emoji {
+      font-size: 44px;
+      line-height: 1;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 900;
+      color: #fde047;
+    }
+
+    .modal-desc {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: #d4d4d8;
+      line-height: 1.5;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .result-box {
+      background: #0f1115;
+      border: 1px solid #3f3f46;
+      border-radius: 10px;
+      padding: 10px 6px;
+      min-width: 0;
+    }
+
+    .result-name {
+      font-size: 11px;
+      color: #a1a1aa;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .result-score {
+      font-size: 20px;
+      font-weight: 900;
+      margin: 2px 0;
+    }
+
+    .result-score.p1 { color: #fde047; }
+    .result-score.p2 { color: #7dd3fc; }
+
+    .result-strikes {
+      font-size: 11px;
+      color: #f87171;
+      font-weight: 700;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rules-list {
+      text-align: left;
+      font-size: 12px;
+      color: #d4d4d8;
+      line-height: 1.55;
+      margin: 0 0 16px;
+      padding-left: 18px;
+    }
+
+    .rules-list li {
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="flash-overlay"></div>
+
+  <div id="bolt-overlay" class="hidden">
+    <svg viewBox="0 0 400 400">
+      <polygon points="220,10 110,200 190,200 140,390 300,170 215,170" fill="#fef08a" stroke="#ef4444" stroke-width="10" stroke-linejoin="round" />
+    </svg>
+  </div>
+
+  <div class="app-container" id="app">
+    <!-- タイトル画面 -->
+    <main id="screen-title">
+      <div class="title-card">
+        <div class="hazard-stripe"></div>
+        <div class="title-body">
+          <div class="title-hero">
+            <span class="badge">心理戦ミニゲーム</span>
+            <h1>電気椅子ゲーム</h1>
+            <p>40pt先取で勝利 / 3回感電で即敗北</p>
+          </div>
+
+          <div class="mode-list">
+            <button type="button" id="btn-mode-cpu" class="mode-btn active-cpu">
+              <span class="mode-emoji">🤖</span>
+              <div>
+                <div class="mode-text-title">1人 vs CPU</div>
+                <div class="mode-text-sub">AIとドキドキの心理戦！</div>
+              </div>
+            </button>
+            <button type="button" id="btn-mode-pvp" class="mode-btn">
+              <span class="mode-emoji">👥</span>
+              <div>
+                <div class="mode-text-title">2人対戦</div>
+                <div class="mode-text-sub">1台のiPhoneで交代して対戦</div>
+              </div>
+            </button>
+          </div>
+
+          <div class="name-box">
+            <div class="input-group">
+              <label id="label-p1-name" for="input-p1-name">あなたの名前</label>
+              <input id="input-p1-name" type="text" maxlength="10" placeholder="プレイヤー1" />
+            </div>
+            <div class="input-group p2 hidden" id="wrap-p2-name">
+              <label for="input-p2-name">プレイヤー2の名前</label>
+              <input id="input-p2-name" type="text" maxlength="10" placeholder="プレイヤー2" />
+            </div>
+          </div>
+
+          <button type="button" id="btn-start-game" class="btn-primary">ゲームスタート！</button>
+          <button type="button" id="btn-open-rules" class="btn-link">ルールを確認する</button>
+        </div>
+        <div class="hazard-stripe"></div>
+      </div>
+    </main>
+
+    <!-- ゲーム画面 -->
+    <main id="screen-game" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+      <header class="header">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
+            </svg>
+          </div>
+          <div class="brand-title">電気椅子ゲーム</div>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-mute" class="btn-mini mute-on">🔊 音ON</button>
+          <button type="button" id="btn-quit" class="btn-mini">終了</button>
+        </div>
+      </header>
+
+      <section class="scoreboard">
+        <div class="score-card" id="card-p1">
+          <div class="sc-top">
+            <div class="sc-name-wrap">
+              <span class="dot p1"></span>
+              <span class="sc-name" id="p1-name">プレイヤー1</span>
+            </div>
+            <span class="role-badge setter" id="p1-role">仕掛け</span>
+          </div>
+          <div class="sc-mid">
+            <div>
+              <span class="sc-score-num p1" id="p1-score">0</span>
+              <span class="sc-score-max">/40</span>
+            </div>
+            <div class="strikes" id="p1-strikes"></div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill p1" id="p1-progress"></div>
+          </div>
+        </div>
+
+        <div class="score-card" id="card-p2">
+          <div class="sc-top">
+            <div class="sc-name-wrap">
+              <span class="dot p2"></span>
+              <span class="sc-name" id="p2-name">CPU</span>
+            </div>
+            <span class="role-badge sitter" id="p2-role">着席</span>
+          </div>
+          <div class="sc-mid">
+            <div>
+              <span class="sc-score-num p2" id="p2-score">0</span>
+              <span class="sc-score-max">/40</span>
+            </div>
+            <div class="strikes" id="p2-strikes"></div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill p2" id="p2-progress"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="history-panel">
+        <div class="history-panel-head">
+          <span class="history-panel-title">📊 点数履歴</span>
+          <span class="history-panel-hint">横スクロール対応</span>
+        </div>
+        <div class="history-table-scroll" id="history-table-scroll">
+          <table class="history-table" id="history-table">
+            <thead>
+              <tr id="history-thead-row">
+                <th class="col-name">プレイヤー</th>
+                <th class="col-total">計</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="status-bar">
+        <div class="status-left">
+          <div class="round-pill" id="round-badge">R1</div>
+          <div class="status-text">
+            <div class="phase-title" id="phase-title">【仕掛け】プレイヤー1</div>
+            <div class="phase-desc" id="phase-desc">電流を仕掛ける椅子を選択</div>
+          </div>
+        </div>
+        <div class="remain-count" id="remain-count">残12脚</div>
+      </section>
+
+      <section class="board-panel">
+        <div class="board-stage">
+          <div class="board-ring"></div>
+          <div class="center-circle">
+            <div class="center-icon" id="center-icon">🔌</div>
+            <div class="center-title" id="center-title">電流を仕掛けろ</div>
+            <div class="center-sub" id="center-sub">1脚選んで決定</div>
+          </div>
+          <div id="chairs-layer"></div>
+        </div>
+
+        <div class="action-area">
+          <button type="button" id="btn-confirm" class="btn-action set hidden">決定する</button>
+          <button type="button" id="btn-cancel" class="btn-action cancel hidden">選び直す</button>
+        </div>
+      </section>
+
+      <section class="log-panel">
+        <div class="log-head">
+          <span>📜 対戦ログ</span>
+          <span style="font-size:9px;color:#71717a;font-weight:700;">最新が上</span>
+        </div>
+        <div class="log-list" id="log-list">
+          <div class="log-item">まだ履歴はありません</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 2人対戦用 プライバシー保護モーダル -->
+  <div id="modal-privacy" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="hazard-stripe"></div>
+      <div class="modal-body">
+        <div class="modal-emoji">🙈</div>
+        <h2 class="modal-title">電流を仕掛けました！</h2>
+        <p class="modal-desc" id="privacy-desc">画面を相手に渡してください。</p>
+        <button type="button" id="btn-privacy-next" class="btn-action sit">次へ（プレイヤー交代）</button>
+      </div>
+      <div class="hazard-stripe"></div>
+    </div>
+  </div>
+
+  <!-- 結果モーダル -->
+  <div id="modal-gameover" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="hazard-stripe"></div>
+      <div class="modal-body">
+        <div class="modal-emoji" id="end-icon">🏆</div>
+        <h2 class="modal-title" id="end-title">勝利！</h2>
+        <p class="modal-desc" id="end-reason">40ポイントに到達しました！</p>
+        <div class="result-grid">
+          <div class="result-box">
+            <div class="result-name" id="end-p1-name">プレイヤー1</div>
+            <div class="result-score p1" id="end-p1-score">0 pt</div>
+            <div class="result-strikes" id="end-p1-strikes">⚡ 0/3</div>
+          </div>
+          <div class="result-box">
+            <div class="result-name" id="end-p2-name">CPU</div>
+            <div class="result-score p2" id="end-p2-score">0 pt</div>
+            <div class="result-strikes" id="end-p2-strikes">⚡ 0/3</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btn-play-again" class="btn-primary">もう一度遊ぶ</button>
+          <button type="button" id="btn-return-title" class="btn-action cancel">タイトルへ戻る</button>
+        </div>
+      </div>
+      <div class="hazard-stripe"></div>
+    </div>
+  </div>
+
+  <!-- ルールモーダル -->
+  <div id="modal-rules" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="hazard-stripe"></div>
+      <div class="modal-body">
+        <h2 class="modal-title">📖 ルール説明</h2>
+        <ul class="rules-list">
+          <li>1〜12番の椅子（1〜12pt）から「仕掛ける側」が電流を仕掛ける1脚を選び、「座る側」が座る1脚を選びます。</li>
+          <li><strong>セーフ：</strong>椅子の番号と同じポイントを獲得し、その椅子は場から消滅します。</li>
+          <li><strong>アウト（感電）：</strong>貯めたポイントが0にリセットされ、アウトが1つ増えます。<strong>感電した椅子は無くならず、次ラウンド以降も場に残ります。</strong></li>
+          <li>先に<strong>40pt以上</strong>で勝利、<strong>3回感電</strong>で即敗北。残り椅子が1脚以下になったらポイントが多い方が勝利です。</li>
+        </ul>
+        <button type="button" id="btn-close-rules" class="btn-primary">閉じる</button>
+      </div>
+      <div class="hazard-stripe"></div>
+    </div>
+  </div>
+
+  <script>
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+      playClick() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(280, now + 0.06);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+      playConfirm() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      }
+      playCountdown(step) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(220 + step * 55, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      }
+      playSafe() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.08);
+          gain.gain.setValueAtTime(0.16, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 0.32);
+        });
+      }
+      playShock() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const gain = this.ctx.createGain();
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+        osc1.frequency.setValueAtTime(110, now);
+        osc2.frequency.setValueAtTime(165, now);
+        lfo.frequency.setValueAtTime(38, now);
+        lfoGain.gain.setValueAtTime(85, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc1.frequency);
+        lfoGain.connect(osc2.frequency);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+        lfo.start(now);
+        osc1.start(now);
+        osc2.start(now);
+        lfo.stop(now + 0.95);
+        osc1.stop(now + 0.95);
+        osc2.stop(now + 0.95);
+      }
+    }
+
+    const sound = new SoundEngine();
+    const TARGET_SCORE = 40;
+    const MAX_STRIKES = 3;
+
+    const state = {
+      mode: 'cpu',
+      round: 1,
+      setter: 0,
+      sitter: 1,
+      phase: 'SET',
+      chairs: [],
+      trappedChair: null,
+      selectedChair: null,
+      chosenChair: null,
+      scores: [0, 0],
+      strikes: [0, 0],
+      history: [[], []],
+      logs: [],
+      names: ['プレイヤー1', 'CPU'],
+    };
+
+    const el = {
+      screenTitle: document.getElementById('screen-title'),
+      screenGame: document.getElementById('screen-game'),
+      flashOverlay: document.getElementById('flash-overlay'),
+      boltOverlay: document.getElementById('bolt-overlay'),
+      btnModeCpu: document.getElementById('btn-mode-cpu'),
+      btnModePvp: document.getElementById('btn-mode-pvp'),
+      labelP1Name: document.getElementById('label-p1-name'),
+      inputP1Name: document.getElementById('input-p1-name'),
+      wrapP2Name: document.getElementById('wrap-p2-name'),
+      inputP2Name: document.getElementById('input-p2-name'),
+      btnStartGame: document.getElementById('btn-start-game'),
+      btnOpenRules: document.getElementById('btn-open-rules'),
+      btnCloseRules: document.getElementById('btn-close-rules'),
+      modalRules: document.getElementById('modal-rules'),
+      btnMute: document.getElementById('btn-mute'),
+      btnQuit: document.getElementById('btn-quit'),
+      cardP1: document.getElementById('card-p1'),
+      cardP2: document.getElementById('card-p2'),
+      p1Name: document.getElementById('p1-name'),
+      p2Name: document.getElementById('p2-name'),
+      p1Role: document.getElementById('p1-role'),
+      p2Role: document.getElementById('p2-role'),
+      p1Score: document.getElementById('p1-score'),
+      p2Score: document.getElementById('p2-score'),
+      p1Strikes: document.getElementById('p1-strikes'),
+      p2Strikes: document.getElementById('p2-strikes'),
+      p1Progress: document.getElementById('p1-progress'),
+      p2Progress: document.getElementById('p2-progress'),
+      historyTableScroll: document.getElementById('history-table-scroll'),
+      historyTheadRow: document.getElementById('history-thead-row'),
+      historyTbody: document.getElementById('history-tbody'),
+      roundBadge: document.getElementById('round-badge'),
+      phaseTitle: document.getElementById('phase-title'),
+      phaseDesc: document.getElementById('phase-desc'),
+      remainCount: document.getElementById('remain-count'),
+      centerIcon: document.getElementById('center-icon'),
+      centerTitle: document.getElementById('center-title'),
+      centerSub: document.getElementById('center-sub'),
+      chairsLayer: document.getElementById('chairs-layer'),
+      btnConfirm: document.getElementById('btn-confirm'),
+      btnCancel: document.getElementById('btn-cancel'),
+      logList: document.getElementById('log-list'),
+      modalPrivacy: document.getElementById('modal-privacy'),
+      privacyDesc: document.getElementById('privacy-desc'),
+      btnPrivacyNext: document.getElementById('btn-privacy-next'),
+      modalGameover: document.getElementById('modal-gameover'),
+      endIcon: document.getElementById('end-icon'),
+      endTitle: document.getElementById('end-title'),
+      endReason: document.getElementById('end-reason'),
+      endP1Name: document.getElementById('end-p1-name'),
+      endP1Score: document.getElementById('end-p1-score'),
+      endP1Strikes: document.getElementById('end-p1-strikes'),
+      endP2Name: document.getElementById('end-p2-name'),
+      endP2Score: document.getElementById('end-p2-score'),
+      endP2Strikes: document.getElementById('end-p2-strikes'),
+      btnPlayAgain: document.getElementById('btn-play-again'),
+      btnReturnTitle: document.getElementById('btn-return-title'),
+    };
+
+    function getChairSvg(color) {
+      return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;"><path d="M7 4v9h10V4"/><path d="M5 13h14v2H5z"/><path d="M6.5 15v5"/><path d="M17.5 15v5"/></svg>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[ch]));
+    }
+
+    function updateModeUI(mode) {
+      state.mode = mode;
+      if (mode === 'cpu') {
+        el.btnModeCpu.classList.add('active-cpu');
+        el.btnModePvp.classList.remove('active-pvp');
+        el.labelP1Name.textContent = 'あなたの名前';
+        el.wrapP2Name.classList.add('hidden');
+      } else {
+        el.btnModeCpu.classList.remove('active-cpu');
+        el.btnModePvp.classList.add('active-pvp');
+        el.labelP1Name.textContent = 'プレイヤー1の名前';
+        el.wrapP2Name.classList.remove('hidden');
+      }
+    }
+
+    function startGame() {
+      sound.playConfirm();
+      const p1 = el.inputP1Name.value.trim() || 'プレイヤー1';
+      const p2 = state.mode === 'cpu' ? 'CPU' : (el.inputP2Name.value.trim() || 'プレイヤー2');
+
+      state.round = 1;
+      state.setter = 0;
+      state.sitter = 1;
+      state.phase = 'SET';
+      state.chairs = Array.from({ length: 12 }, (_, i) => ({ num: i + 1, removed: false }));
+      state.trappedChair = null;
+      state.selectedChair = null;
+      state.chosenChair = null;
+      state.scores = [0, 0];
+      state.strikes = [0, 0];
+      state.history = [[], []];
+      state.logs = [];
+      state.names = [p1, p2];
+
+      el.screenTitle.classList.add('hidden');
+      el.screenGame.classList.remove('hidden');
+      el.modalGameover.classList.add('hidden');
+      el.modalPrivacy.classList.add('hidden');
+
+      renderLogs();
+      renderAll();
+    }
+
+    function renderAll() {
+      renderScoreboard();
+      renderStatus();
+      renderChairs();
+      renderActions();
+    }
+
+    function renderScoreboard() {
+      el.p1Name.textContent = state.names[0];
+      el.p2Name.textContent = state.names[1];
+      el.p1Score.textContent = state.scores[0];
+      el.p2Score.textContent = state.scores[1];
+      el.p1Progress.style.width = `${Math.min(100, (state.scores[0] / TARGET_SCORE) * 100)}%`;
+      el.p2Progress.style.width = `${Math.min(100, (state.scores[1] / TARGET_SCORE) * 100)}%`;
+
+      const strikesHtml = (count) => {
+        let s = '';
+        for (let i = 0; i < MAX_STRIKES; i++) {
+          s += `<span class="strike-mark${i < count ? ' on' : ''}">⚡</span>`;
+        }
+        return s;
+      };
+      el.p1Strikes.innerHTML = strikesHtml(state.strikes[0]);
+      el.p2Strikes.innerHTML = strikesHtml(state.strikes[1]);
+
+      const setCard = (card, badge, idx) => {
+        const isSetter = state.setter === idx;
+        badge.textContent = isSetter ? '仕掛け' : '着席';
+        badge.className = isSetter ? 'role-badge setter' : 'role-badge sitter';
+        const isTurn = (state.phase === 'SET' && isSetter) || (state.phase === 'SIT' && !isSetter);
+        card.className = 'score-card' + (isTurn ? (isSetter ? ' active-setter' : ' active-sitter') : '');
+      };
+      setCard(el.cardP1, el.p1Role, 0);
+      setCard(el.cardP2, el.p2Role, 1);
+
+      renderHistoryTable();
+    }
+
+    function renderHistoryTable() {
+      const maxTurns = Math.max(5, state.history[0].length, state.history[1].length);
+
+      let headHtml = '<th class="col-name">プレイヤー</th><th class="col-total">計</th>';
+      for (let t = 1; t <= maxTurns; t++) {
+        headHtml += `<th>${t}T</th>`;
+      }
+      el.historyTheadRow.innerHTML = headHtml;
+
+      let bodyHtml = '';
+      for (let p = 0; p < 2; p++) {
+        const cls = p === 0 ? 'p1' : 'p2';
+        bodyHtml += '<tr>';
+        bodyHtml += `<td class="col-name" title="${escapeHtml(state.names[p])}">${escapeHtml(state.names[p])}</td>`;
+        bodyHtml += `<td class="col-total ${cls}">${state.scores[p]}</td>`;
+        for (let i = 0; i < maxTurns; i++) {
+          const item = state.history[p][i];
+          if (!item) {
+            bodyHtml += '<td class="cell-empty">-</td>';
+          } else if (item.type === 'safe') {
+            bodyHtml += `<td class="cell-safe">+${item.chair}</td>`;
+          } else {
+            bodyHtml += '<td class="cell-shock">⚡️</td>';
+          }
+        }
+        bodyHtml += '</tr>';
+      }
+      el.historyTbody.innerHTML = bodyHtml;
+
+      if (maxTurns > 5 && el.historyTableScroll) {
+        el.historyTableScroll.scrollLeft = el.historyTableScroll.scrollWidth;
+      }
+    }
+
+    function addLog(text, type = '') {
+      state.logs.unshift({ text, type });
+      renderLogs();
+    }
+
+    function renderLogs() {
+      if (!el.logList) return;
+      if (state.logs.length === 0) {
+        el.logList.innerHTML = '<div class="log-item">まだ履歴はありません</div>';
+        return;
+      }
+      el.logList.innerHTML = state.logs
+        .map((l) => `<div class="log-item ${l.type}">${escapeHtml(l.text)}</div>`)
+        .join('');
+    }
+
+    function renderStatus() {
+      const rem = state.chairs.filter((c) => !c.removed).length;
+      el.roundBadge.textContent = `R${state.round}`;
+      el.remainCount.textContent = `残${rem}脚`;
+
+      if (state.phase === 'SET') {
+        el.phaseTitle.textContent = `【仕掛け】${state.names[state.setter]}`;
+        el.phaseTitle.style.color = '#f87171';
+        el.phaseDesc.textContent = '電流を仕掛ける椅子を1脚選択';
+        el.centerIcon.textContent = '🔌';
+        el.centerTitle.textContent = '電流を仕掛けろ';
+        el.centerTitle.style.color = '#f87171';
+        el.centerSub.textContent = `${state.names[state.setter]} が選択中`;
+      } else if (state.phase === 'SIT') {
+        el.phaseTitle.textContent = `【着席】${state.names[state.sitter]}`;
+        el.phaseTitle.style.color = '#67e8f9';
+        el.phaseDesc.textContent = '座る椅子を1脚選択';
+        el.centerIcon.textContent = '🪑';
+        el.centerTitle.textContent = '椅子に座れ';
+        el.centerTitle.style.color = '#67e8f9';
+        el.centerSub.textContent = `${state.names[state.sitter]} が選択中`;
+      } else if (state.phase === 'REVEAL') {
+        el.phaseTitle.textContent = '【判定】スイッチオン…！';
+        el.phaseTitle.style.color = '#fde047';
+        el.phaseDesc.textContent = '電流は流れるのか！？';
+      }
+    }
+
+    function renderChairs() {
+      const layer = el.chairsLayer;
+      layer.innerHTML = '';
+
+      const isCpuTurn =
+        state.mode === 'cpu' &&
+        ((state.phase === 'SET' && state.setter === 1) ||
+         (state.phase === 'SIT' && state.sitter === 1));
+
+      state.chairs.forEach((chair) => {
+        const angleDeg = (chair.num % 12) * 30 - 90;
+        const rad = (angleDeg * Math.PI) / 180;
+        const leftPct = 50 + 40 * Math.cos(rad);
+        const topPct = 50 + 40 * Math.sin(rad);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chair-btn';
+        btn.style.left = `${leftPct}%`;
+        btn.style.top = `${topPct}%`;
+        btn.style.transform = 'translate(-50%, -50%)';
+
+        if (chair.removed) {
+          btn.disabled = true;
+          btn.classList.add('removed');
+          btn.innerHTML = `<span style="font-size:16px;font-weight:900;">✕</span><span style="font-size:8px;text-decoration:line-through;margin-top:2px;">${chair.num}</span>`;
+        } else {
+          const isSelected = state.selectedChair === chair.num;
+          const isFocus = state.phase === 'REVEAL' && state.chosenChair === chair.num;
+
+          if (isFocus) {
+            btn.classList.add('tension-pulse');
+          } else if (isSelected && state.phase === 'SET') {
+            btn.classList.add('selected-set');
+            btn.style.transform = 'translate(-50%, -50%) scale(1.12)';
+          } else if (isSelected && state.phase === 'SIT') {
+            btn.classList.add('selected-sit');
+            btn.style.transform = 'translate(-50%, -50%) scale(1.12)';
+          }
+
+          btn.disabled = state.phase === 'REVEAL' || state.phase === 'PRIVACY' || isCpuTurn;
+          const iconColor = isSelected && state.phase === 'SET' ? '#fecaca' : isSelected && state.phase === 'SIT' ? '#fde047' : '#d4d4d8';
+          btn.innerHTML = `${getChairSvg(iconColor)}<span class="c-num">${chair.num}</span><span class="c-pt">${chair.num}pt</span>`;
+          btn.addEventListener('click', () => {
+            if (state.phase !== 'SET' && state.phase !== 'SIT') return;
+            sound.playClick();
+            state.selectedChair = chair.num;
+            renderChairs();
+            renderActions();
+          });
+        }
+
+        layer.appendChild(btn);
+      });
+    }
+
+    function renderActions() {
+      const show = state.selectedChair !== null && (state.phase === 'SET' || state.phase === 'SIT');
+      if (show) {
+        el.btnConfirm.classList.remove('hidden');
+        el.btnCancel.classList.remove('hidden');
+        if (state.phase === 'SET') {
+          el.btnConfirm.textContent = `${state.selectedChair}番に電流を仕掛ける`;
+          el.btnConfirm.className = 'btn-action set';
+        } else {
+          el.btnConfirm.textContent = `${state.selectedChair}番の椅子に座る！`;
+          el.btnConfirm.className = 'btn-action sit';
+        }
+      } else {
+        el.btnConfirm.classList.add('hidden');
+        el.btnCancel.classList.add('hidden');
+      }
+    }
+
+    function getAvailableChairs() {
+      return state.chairs.filter((c) => !c.removed).map((c) => c.num);
+    }
+
+    function handleConfirm() {
+      if (state.selectedChair === null) return;
+      sound.playConfirm();
+
+      if (state.phase === 'SET') {
+        state.trappedChair = state.selectedChair;
+        state.selectedChair = null;
+        if (state.mode === 'pvp') {
+          state.phase = 'PRIVACY';
+          el.privacyDesc.textContent = `画面を ${state.names[state.sitter]} に渡してください。`;
+          el.modalPrivacy.classList.remove('hidden');
+          renderChairs();
+          renderActions();
+        } else {
+          state.phase = 'SIT';
+          renderAll();
+          if (state.sitter === 1) triggerCpuSit();
+        }
+      } else if (state.phase === 'SIT') {
+        state.chosenChair = state.selectedChair;
+        state.selectedChair = null;
+        startReveal();
+      }
+    }
+
+    function triggerCpuSet() {
+      const avail = getAvailableChairs();
+      if (!avail.length) return;
+      el.centerIcon.textContent = '🤖';
+      el.centerTitle.textContent = 'CPUが思考中…';
+      el.centerTitle.style.color = '#f87171';
+      el.centerSub.textContent = '電流を仕掛けている';
+
+      setTimeout(() => {
+        state.trappedChair = avail[Math.floor(Math.random() * avail.length)];
+        state.phase = 'SIT';
+        sound.playConfirm();
+        renderAll();
+      }, 850);
+    }
+
+    function triggerCpuSit() {
+      const avail = getAvailableChairs();
+      if (!avail.length) return;
+      el.centerIcon.textContent = '🤖';
+      el.centerTitle.textContent = 'CPUが選択中…';
+      el.centerTitle.style.color = '#67e8f9';
+      el.centerSub.textContent = '座る椅子を探している';
+
+      setTimeout(() => {
+        state.chosenChair = avail[Math.floor(Math.random() * avail.length)];
+        startReveal();
+      }, 900);
+    }
+
+    function startReveal() {
+      state.phase = 'REVEAL';
+      renderAll();
+      el.centerIcon.textContent = '⏳';
+      el.centerTitle.textContent = `${state.chosenChair}番に着席…`;
+      el.centerTitle.style.color = '#fde047';
+      el.centerSub.textContent = 'スイッチ… ON！';
+
+      document.body.classList.add('shake-light');
+      let count = 0;
+      const timer = setInterval(() => {
+        sound.playCountdown(count);
+        count++;
+        if (count >= 4) {
+          clearInterval(timer);
+          document.body.classList.remove('shake-light');
+          resolveTurn();
+        }
+      }, 400);
+    }
+
+    function resolveTurn() {
+      const isShock = state.chosenChair === state.trappedChair;
+      const chairObj = state.chairs.find((c) => c.num === state.chosenChair);
+
+      if (isShock) {
+        sound.playShock();
+        document.body.classList.add('shake-heavy');
+        el.flashOverlay.className = 'electric-flash';
+        el.boltOverlay.classList.remove('hidden');
+
+        state.scores[state.sitter] = 0;
+        state.strikes[state.sitter] += 1;
+        state.history[state.sitter].push({ type: 'shock', chair: state.chosenChair });
+
+        el.centerIcon.textContent = '⚡';
+        el.centerTitle.textContent = '電流発動！！';
+        el.centerTitle.style.color = '#f87171';
+        el.centerSub.textContent = '感電！椅子は残ります';
+
+        addLog(`R${state.round} ${state.names[state.sitter]}：${state.chosenChair}番で感電！⚡️（点数リセット・椅子は残る）`, 'shock');
+        renderScoreboard();
+        renderChairs();
+
+        setTimeout(() => {
+          document.body.classList.remove('shake-heavy');
+          el.boltOverlay.classList.add('hidden');
+          el.flashOverlay.className = '';
+          afterTurnCheck();
+        }, 1400);
+      } else {
+        if (chairObj) chairObj.removed = true;
+        sound.playSafe();
+        el.flashOverlay.className = 'safe-flash';
+
+        state.scores[state.sitter] += state.chosenChair;
+        state.history[state.sitter].push({ type: 'safe', chair: state.chosenChair });
+
+        el.centerIcon.textContent = '✨';
+        el.centerTitle.textContent = 'セーフ！！';
+        el.centerTitle.style.color = '#67e8f9';
+        el.centerSub.textContent = `+${state.chosenChair}pt / 電流は${state.trappedChair}番でした`;
+
+        addLog(`R${state.round} ${state.names[state.sitter]}：${state.chosenChair}番でセーフ！ +${state.chosenChair}pt（電流は${state.trappedChair}番に仕掛けられていました）`, 'safe');
+        renderScoreboard();
+        renderChairs();
+
+        setTimeout(() => {
+          el.flashOverlay.className = '';
+          afterTurnCheck();
+        }, 1600);
+      }
+    }
+
+    function afterTurnCheck() {
+      if (state.scores[state.sitter] >= TARGET_SCORE) {
+        endGame(state.sitter, `${state.names[state.sitter]} が40ポイント以上に到達！`);
+        return;
+      }
+      if (state.strikes[state.sitter] >= MAX_STRIKES) {
+        const winner = state.sitter === 0 ? 1 : 0;
+        endGame(winner, `${state.names[state.sitter]} が3回感電（3アウト）しました！`);
+        return;
+      }
+      if (getAvailableChairs().length <= 1) {
+        if (state.scores[0] > state.scores[1]) endGame(0, '残り1脚以下！ポイント優勢で勝利！');
+        else if (state.scores[1] > state.scores[0]) endGame(1, '残り1脚以下！ポイント優勢で勝利！');
+        else endGame(-1, '残り1脚以下！同点のため引き分け！');
+        return;
+      }
+
+      state.round += 1;
+      const prevSetter = state.setter;
+      state.setter = state.sitter;
+      state.sitter = prevSetter;
+      state.trappedChair = null;
+      state.chosenChair = null;
+      state.selectedChair = null;
+      state.phase = 'SET';
+
+      renderAll();
+      if (state.mode === 'cpu' && state.setter === 1) {
+        triggerCpuSet();
+      }
+    }
+
+    function endGame(winnerIdx, reason) {
+      state.phase = 'GAMEOVER';
+      renderAll();
+      el.endP1Name.textContent = state.names[0];
+      el.endP1Score.textContent = `${state.scores[0]} pt`;
+      el.endP1Strikes.textContent = `⚡ ${state.strikes[0]}/3`;
+      el.endP2Name.textContent = state.names[1];
+      el.endP2Score.textContent = `${state.scores[1]} pt`;
+      el.endP2Strikes.textContent = `⚡ ${state.strikes[1]}/3`;
+
+      if (winnerIdx === -1) {
+        el.endIcon.textContent = '🤝';
+        el.endTitle.textContent = '引き分け！';
+      } else {
+        el.endIcon.textContent = '🏆';
+        el.endTitle.textContent = `${state.names[winnerIdx]} の勝利！`;
+      }
+      el.endReason.textContent = reason;
+      el.modalGameover.classList.remove('hidden');
+    }
+
+    function goToTitle() {
+      sound.playClick();
+      el.modalGameover.classList.add('hidden');
+      el.modalPrivacy.classList.add('hidden');
+      el.screenGame.classList.add('hidden');
+      el.screenTitle.classList.remove('hidden');
+    }
+
+    // 初期モード表示とイベント登録
+    updateModeUI('cpu');
+    el.btnModeCpu.addEventListener('click', () => { sound.playClick(); updateModeUI('cpu'); });
+    el.btnModePvp.addEventListener('click', () => { sound.playClick(); updateModeUI('pvp'); });
+    el.btnStartGame.addEventListener('click', startGame);
+    el.btnConfirm.addEventListener('click', handleConfirm);
+    el.btnCancel.addEventListener('click', () => {
+      sound.playClick();
+      state.selectedChair = null;
+      renderChairs();
+      renderActions();
+    });
+    el.btnPrivacyNext.addEventListener('click', () => {
+      sound.playConfirm();
+      el.modalPrivacy.classList.add('hidden');
+      state.phase = 'SIT';
+      renderAll();
+    });
+    el.btnPlayAgain.addEventListener('click', startGame);
+    el.btnReturnTitle.addEventListener('click', goToTitle);
+    el.btnQuit.addEventListener('click', goToTitle);
+    el.btnMute.addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      el.btnMute.textContent = muted ? '🔇 消音' : '🔊 音ON';
+      el.btnMute.className = muted ? 'btn-mini' : 'btn-mini mute-on';
+    });
+    el.btnOpenRules.addEventListener('click', () => { sound.playClick(); el.modalRules.classList.remove('hidden'); });
+    el.btnCloseRules.addEventListener('click', () => { sound.playClick(); el.modalRules.classList.add('hidden'); });
+  </script>
+</body>
+</html>
